@@ -115,14 +115,8 @@
 /* Static content below the game (rendered in index.html) */
 .tower-drop-info,
 .tower-drop-footer {
-  --info-bg: #000;
-  --info-text: rgba(255, 255, 255, 0.85);
-  --info-muted: rgba(255, 255, 255, 0.65);
-  --info-heading: #fff;
-  --info-border: rgba(255, 255, 255, 0.15);
-  --info-accent: #09f;
-  background-color: var(--info-bg);
-  color: var(--info-text);
+  background-color: var(--color-black);
+  color: rgba(var(--color-white-rgb), 0.85);
   padding-inline: 1.5rem;
 }
 
@@ -147,7 +141,7 @@
 .tower-drop-info h1,
 .tower-drop-info h2 {
   font-weight: 700;
-  color: var(--info-heading);
+  color: var(--color-white);
 }
 
 .tower-drop-info h2 {
@@ -161,7 +155,7 @@
   font-size: 1.125rem;
   font-weight: 500;
   line-height: 1.4;
-  color: var(--info-heading);
+  color: var(--color-white);
   margin-top: 1.5rem;
   margin-bottom: 0.25rem;
 }
@@ -189,36 +183,36 @@
 }
 
 .tower-drop-info li::marker {
-  color: var(--info-accent);
+  color: var(--color-primary);
   font-weight: 700;
 }
 
 .tower-drop-info a,
 .tower-drop-footer a {
-  color: var(--info-heading);
+  color: var(--color-white);
   text-decoration: underline;
-  text-decoration-color: var(--info-accent);
-  text-decoration-thickness: 1px;
+  text-decoration-color: var(--color-primary);
+  text-decoration-thickness: 0.0625rem;
   text-underline-offset: 0.2em;
 }
 
 .tower-drop-info a:hover,
 .tower-drop-footer a:hover {
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: 0.125rem;
 }
 
 .tower-drop-info a:focus-visible,
 .tower-drop-footer a:focus-visible {
-  outline: 2px solid var(--info-accent);
-  outline-offset: 2px;
-  border-radius: 2px;
+  outline: 0.125rem solid var(--color-primary);
+  outline-offset: 0.125rem;
+  border-radius: 0.125rem;
 }
 
 .tower-drop-footer {
-  border-top: 1px solid var(--info-border);
+  border-top: 0.0625rem solid rgba(var(--color-white-rgb), 0.15);
   padding-top: 1.5rem;
   padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   font-size: 0.875rem;
-  color: var(--info-muted);
+  color: rgba(var(--color-white-rgb), 0.65);
   text-align: center;
 }
