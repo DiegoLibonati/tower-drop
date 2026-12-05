@@ -1,5 +1,12 @@
+.tower-drop-page {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 .tower-drop__webgl {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
   width: 100%;
@@ -13,7 +20,7 @@
   justify-content: center;
   position: relative;
   width: 100%;
-  height: 100vh;
+  height: 100%;
 }
 
 .tower-drop__score {
@@ -56,6 +63,13 @@
   text-align: center;
 }
 
+.tower-drop__menu-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
 .tower-drop__button {
   padding: 0.625rem 1.25rem;
   border-radius: 0.625rem;
@@ -70,4 +84,100 @@
 
 .tower-drop__button:hover {
   background-color: var(--color-primary-hover);
+}
+
+.tower-drop__how-to-play {
+  font-size: var(--font-size-sm);
+  color: var(--color-white);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  transition: color 0.3s ease;
+}
+
+.tower-drop__how-to-play:hover,
+.tower-drop__how-to-play:focus-visible {
+  color: var(--color-primary);
+}
+
+/* Static content below the game (rendered in index.html) */
+.tower-drop-info,
+.tower-drop-footer {
+  padding-inline: var(--spacing-lg);
+  background-color: var(--color-black);
+  color: var(--color-white);
+}
+
+.tower-drop-info > *,
+.tower-drop-footer > * {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.tower-drop-info {
+  padding-block: calc(var(--spacing-xl) * 2);
+  line-height: 1.7;
+}
+
+.tower-drop-info__title {
+  margin-top: calc(var(--spacing-xl) * 1.5);
+  margin-bottom: var(--spacing-md);
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tower-drop-info__title:first-child {
+  margin-top: 0;
+}
+
+.tower-drop-info__list {
+  padding-left: var(--spacing-lg);
+}
+
+.tower-drop-info__list--ordered {
+  list-style: decimal;
+}
+
+.tower-drop-info__list--unordered {
+  list-style: disc;
+}
+
+.tower-drop-info__list > li + li {
+  margin-top: var(--spacing-sm);
+}
+
+.tower-drop-info__list > li::marker {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.tower-drop-info__question {
+  margin-top: var(--spacing-lg);
+  margin-bottom: var(--spacing-xs);
+  font-size: var(--font-size-lg);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.tower-drop-footer {
+  padding-block: var(--spacing-xl);
+  border-top: 1px solid color-mix(in srgb, var(--color-white) 15%, transparent);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+.tower-drop-footer__separator {
+  margin-inline: var(--spacing-sm);
+}
+
+.tower-drop-footer__link {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  transition: color 0.3s ease;
+}
+
+.tower-drop-footer__link:hover,
+.tower-drop-footer__link:focus-visible {
+  color: var(--color-white);
 }

@@ -16,10 +16,7 @@ export class TowerDrop {
   private renderer: THREE.WebGLRenderer;
   private world: CANNON.World;
 
-  private sizes: Sizes = {
-    width: window.innerWidth,
-    height: window.innerHeight,
-  };
+  private sizes: Sizes;
   private blockSizes: Sizes = {
     height: 1,
     width: 3,
@@ -34,11 +31,17 @@ export class TowerDrop {
     fallBlocks: [],
   };
 
-  private boundOnWindowResize: (event: UIEvent) => void;
+  private boundOnResize: () => void;
   private boundOnWindowClick: (event: Event) => void;
   private boundOnGameStart: () => void;
 
+  private resizeObserver: ResizeObserver | null = null;
+
   private isAnimating = false;
+
+  private readonly playingClassName = "is-playing";
+  private readonly ignoredClickAreasSelector =
+    ".tower-drop-info, .tower-drop-footer";
 
   private btnPlay: HTMLButtonElement | null = null;
 
@@ -46,6 +49,8 @@ export class TowerDrop {
     public canvas: HTMLCanvasElement,
     private container: Page
   ) {
+    this.sizes = this.getContainerSizes();
+
     this.scene = new THREE.Scene();
 
     this.world = new CANNON.World();
@@ -68,7 +73,7 @@ export class TowerDrop {
       antialias: true,
     });
 
-    this.boundOnWindowResize = this.onWindowResize.bind(this);
+    this.boundOnResize = this.onResize.bind(this);
     this.boundOnWindowClick = this.onWindowClick.bind(this);
     this.boundOnGameStart = this.onGameStart.bind(this);
 
@@ -104,10 +109,28 @@ export class TowerDrop {
       ".tower-drop__button"
     );
 
-    window.addEventListener("resize", this.boundOnWindowResize);
+    window.addEventListener("resize", this.boundOnResize);
     window.addEventListener("click", this.boundOnWindowClick);
 
     this.btnPlay?.addEventListener("click", this.boundOnGameStart);
+
+    // The container can change size without a window resize (e.g. when the
+    // page scrollbar appears or disappears), so observe it directly.
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(this.boundOnResize);
+      this.resizeObserver.observe(this.container);
+    }
+  }
+
+  private getContainerSizes(): Sizes {
+    const { clientWidth, clientHeight } = this.container;
+
+    // Before the page is mounted the container has no layout yet, so fall
+    // back to the viewport size until the first resize.
+    return {
+      width: clientWidth > 0 ? clientWidth : window.innerWidth,
+      height: clientHeight > 0 ? clientHeight : window.innerHeight,
+    };
   }
 
   private addBlock({ coords, sizes, direction }: AddBlockArgs): void {
@@ -216,9 +239,8 @@ export class TowerDrop {
     this.renderer.render(this.scene, this.camera);
   }
 
-  private onWindowResize(): void {
-    this.sizes.width = window.innerWidth;
-    this.sizes.height = window.innerHeight;
+  private onResize(): void {
+    this.sizes = this.getContainerSizes();
 
     const aspect = this.sizes.width / this.sizes.height;
     const cameraWidth = 15;
@@ -246,10 +268,11 @@ export class TowerDrop {
     );
     const { blocks, gameStarted } = this.gameState;
 
-    const target = e.target as HTMLElement;
-    const id = target.id;
+    const target = e.target instanceof Element ? e.target : null;
 
-    if (!gameStarted || id === "playbtn") return;
+    if (!gameStarted || target?.id === "playbtn") return;
+
+    if (target?.closest(this.ignoredClickAreasSelector)) return;
 
     const topBlock = blocks[blocks.length - 1];
     const bottomBlock = blocks[blocks.length - 2];
@@ -279,6 +302,8 @@ export class TowerDrop {
       if (menu) {
         menu.style.display = "flex";
       }
+
+      document.body.classList.remove(this.playingClassName);
 
       this.gameState.gameStarted = false;
 
@@ -358,6 +383,9 @@ export class TowerDrop {
     const { gameStarted } = this.gameState;
 
     if (gameStarted) return;
+
+    window.scrollTo(0, 0);
+    document.body.classList.add(this.playingClassName);
 
     this.initialConfigGame();
 
@@ -477,12 +505,17 @@ export class TowerDrop {
   public dispose(): void {
     this.stopAnimation();
 
-    window.removeEventListener("resize", this.boundOnWindowResize);
+    window.removeEventListener("resize", this.boundOnResize);
     window.removeEventListener("click", this.boundOnWindowClick);
 
     if (this.btnPlay) {
       this.btnPlay.removeEventListener("click", this.boundOnGameStart);
     }
+
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+
+    document.body.classList.remove(this.playingClassName);
 
     const { blocks, fallBlocks } = this.gameState;
     const allBlocks = blocks.concat(fallBlocks);

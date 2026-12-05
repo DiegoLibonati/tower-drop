@@ -24,12 +24,29 @@ const createContainer = (): Page => {
   return main;
 };
 
+const setContainerSize = (
+  element: HTMLElement,
+  width: number,
+  height: number
+): void => {
+  Object.defineProperty(element, "clientWidth", {
+    configurable: true,
+    value: width,
+  });
+  Object.defineProperty(element, "clientHeight", {
+    configurable: true,
+    value: height,
+  });
+};
+
 describe("TowerDrop", () => {
   let canvas: HTMLCanvasElement;
   let container: Page;
   let game: TowerDrop;
+  let scrollToSpy: jest.SpyInstance;
 
   beforeEach(() => {
+    scrollToSpy = jest.spyOn(window, "scrollTo").mockImplementation(jest.fn());
     canvas = document.createElement("canvas");
     container = createContainer();
     document.body.appendChild(container);
@@ -73,6 +90,45 @@ describe("TowerDrop", () => {
 
     it("should create the two initial base blocks", () => {
       expect(THREE.Mesh).toHaveBeenCalledTimes(2);
+    });
+
+    it("should size the camera from the container when it has a layout", () => {
+      game.dispose();
+      (THREE.OrthographicCamera as unknown as jest.Mock).mockClear();
+      setContainerSize(container, 1200, 400);
+
+      game = new TowerDrop(canvas, container);
+
+      // aspect = 3 -> cameraHeight = 15 / 3 = 5
+      expect(THREE.OrthographicCamera).toHaveBeenCalledWith(
+        -7.5,
+        7.5,
+        2.5,
+        -2.5,
+        1,
+        100
+      );
+    });
+
+    it("should size the renderer from the container when it has a layout", () => {
+      game.dispose();
+      const rendererInstance = (THREE.WebGLRenderer as jest.Mock).mock
+        .results[0]!.value;
+      rendererInstance.setSize.mockClear();
+      setContainerSize(container, 1200, 400);
+
+      game = new TowerDrop(canvas, container);
+
+      expect(rendererInstance.setSize).toHaveBeenCalledWith(1200, 400);
+    });
+
+    it("should fall back to the window size when the container has no layout yet", () => {
+      const rendererInstance = (THREE.WebGLRenderer as jest.Mock).mock
+        .results[0]!.value;
+      expect(rendererInstance.setSize).toHaveBeenCalledWith(
+        window.innerWidth,
+        window.innerHeight
+      );
     });
   });
 
@@ -121,6 +177,17 @@ describe("TowerDrop", () => {
       game.dispose();
       expect(worldInstance.remove).toHaveBeenCalled();
     });
+
+    it("should remove the is-playing class from the body", async () => {
+      const playBtn = container.querySelector<HTMLButtonElement>("#playbtn")!;
+      const user = userEvent.setup();
+      await user.click(playBtn);
+      expect(document.body).toHaveClass("is-playing");
+
+      game.dispose();
+
+      expect(document.body).not.toHaveClass("is-playing");
+    });
   });
 
   describe("onWindowResize", () => {
@@ -146,6 +213,77 @@ describe("TowerDrop", () => {
       rendererInstance.render.mockClear();
       window.dispatchEvent(new UIEvent("resize"));
       expect(rendererInstance.render).toHaveBeenCalledTimes(1);
+    });
+
+    it("should resize the renderer to the container size", () => {
+      const rendererInstance = (THREE.WebGLRenderer as jest.Mock).mock
+        .results[0]!.value;
+      rendererInstance.setSize.mockClear();
+      setContainerSize(container, 800, 200);
+      window.dispatchEvent(new UIEvent("resize"));
+      expect(rendererInstance.setSize).toHaveBeenCalledWith(800, 200);
+    });
+
+    it("should update the camera frustum to the container aspect ratio", () => {
+      const cameraInstance = (THREE.OrthographicCamera as unknown as jest.Mock)
+        .mock.results[0]!.value;
+      setContainerSize(container, 800, 200);
+      window.dispatchEvent(new UIEvent("resize"));
+      // aspect = 4 -> cameraHeight = 15 / 4 = 3.75
+      expect(cameraInstance.left).toBe(-7.5);
+      expect(cameraInstance.right).toBe(7.5);
+      expect(cameraInstance.top).toBe(1.875);
+      expect(cameraInstance.bottom).toBe(-1.875);
+    });
+  });
+
+  describe("container resize observer", () => {
+    let resizeCallback: ResizeObserverCallback | undefined;
+    const observe = jest.fn();
+    const disconnect = jest.fn();
+
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resizeCallback = callback;
+      }
+      observe = observe;
+      unobserve = jest.fn();
+      disconnect = disconnect;
+    }
+
+    beforeEach(() => {
+      game.dispose();
+      Object.defineProperty(window, "ResizeObserver", {
+        configurable: true,
+        writable: true,
+        value: MockResizeObserver,
+      });
+      game = new TowerDrop(canvas, container);
+    });
+
+    afterEach(() => {
+      delete (window as { ResizeObserver?: unknown }).ResizeObserver;
+      resizeCallback = undefined;
+    });
+
+    it("should observe the container", () => {
+      expect(observe).toHaveBeenCalledWith(container);
+    });
+
+    it("should resize the renderer when the container changes size", () => {
+      const rendererInstance = (THREE.WebGLRenderer as jest.Mock).mock
+        .results[0]!.value;
+      rendererInstance.setSize.mockClear();
+      setContainerSize(container, 1000, 500);
+
+      resizeCallback!([], {} as ResizeObserver);
+
+      expect(rendererInstance.setSize).toHaveBeenCalledWith(1000, 500);
+    });
+
+    it("should disconnect the observer on dispose", () => {
+      game.dispose();
+      expect(disconnect).toHaveBeenCalled();
     });
   });
 
@@ -190,6 +328,18 @@ describe("TowerDrop", () => {
       expect(THREE.Mesh).toHaveBeenCalledTimes(2);
     });
 
+    it("should scroll the page back to the top", async () => {
+      const user = userEvent.setup();
+      await user.click(playBtn);
+      expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+    });
+
+    it("should add the is-playing class to the body", async () => {
+      const user = userEvent.setup();
+      await user.click(playBtn);
+      expect(document.body).toHaveClass("is-playing");
+    });
+
     it("should not restart the game if it is already started", async () => {
       const menu =
         container.querySelector<HTMLDivElement>(".tower-drop__menu")!;
@@ -208,6 +358,11 @@ describe("TowerDrop", () => {
           container.querySelector<HTMLParagraphElement>(".tower-drop__score")!;
         window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         expect(score.innerHTML).toBe("0");
+      });
+
+      it("should not add the is-playing class to the body", () => {
+        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        expect(document.body).not.toHaveClass("is-playing");
       });
     });
 
@@ -264,6 +419,70 @@ describe("TowerDrop", () => {
         score.innerHTML = "7";
         window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         expect(lastScore.innerHTML).toBe("Last Score: 7");
+      });
+
+      it("should remove the is-playing class from the body on game over", () => {
+        const topBlockMesh = (THREE.Mesh as unknown as jest.Mock).mock
+          .results[3]!.value;
+        topBlockMesh.position.x = 10;
+        expect(document.body).toHaveClass("is-playing");
+        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        expect(document.body).not.toHaveClass("is-playing");
+      });
+
+      it("should keep the is-playing class after a successful placement", () => {
+        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        expect(document.body).toHaveClass("is-playing");
+      });
+
+      describe("clicks on the content below the game", () => {
+        let info: HTMLElement;
+        let footer: HTMLElement;
+
+        beforeEach(() => {
+          info = document.createElement("section");
+          info.className = "tower-drop-info";
+          info.innerHTML = `<h2>How to play</h2><p>Some <strong>text</strong></p>`;
+          footer = document.createElement("footer");
+          footer.className = "tower-drop-footer";
+          footer.innerHTML = `<a href="#">Source code on GitHub</a>`;
+          document.body.append(info, footer);
+        });
+
+        it("should ignore a click on the .tower-drop-info section", async () => {
+          const user = userEvent.setup();
+          await user.click(info);
+          expect(score.innerHTML).toBe("0");
+        });
+
+        it("should ignore a click on an element nested inside .tower-drop-info", async () => {
+          const user = userEvent.setup();
+          await user.click(info.querySelector("strong")!);
+          expect(score.innerHTML).toBe("0");
+        });
+
+        it("should ignore a click inside the .tower-drop-footer", async () => {
+          const user = userEvent.setup();
+          await user.click(footer.querySelector("a")!);
+          expect(score.innerHTML).toBe("0");
+        });
+
+        it("should not end the game when clicking .tower-drop-info", async () => {
+          const topBlockMesh = (THREE.Mesh as unknown as jest.Mock).mock
+            .results[3]!.value;
+          topBlockMesh.position.x = 10;
+          const user = userEvent.setup();
+          await user.click(info);
+          expect(menu.style.display).toBe("none");
+          expect(document.body).toHaveClass("is-playing");
+        });
+
+        it("should still count clicks outside the ignored areas", async () => {
+          const user = userEvent.setup();
+          await user.click(info);
+          await user.click(container);
+          expect(score.innerHTML).toBe("1");
+        });
       });
 
       it("should stop the animation on game over", () => {

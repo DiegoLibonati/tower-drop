@@ -1,4 +1,6 @@
 import { screen } from "@testing-library/dom";
+import userEvent from "@testing-library/user-event";
+import * as THREE from "three";
 
 import type { Page } from "@/types/pages";
 
@@ -83,6 +85,53 @@ describe("TowerDropPage", () => {
       expect(
         wrapper?.querySelector<HTMLButtonElement>("#playbtn")
       ).toBeInTheDocument();
+    });
+  });
+
+  describe("how to play link", () => {
+    it("should render a link to the #how-to-play section", () => {
+      renderPage();
+      expect(screen.getByRole("link", { name: "How to play" })).toHaveAttribute(
+        "href",
+        "#how-to-play"
+      );
+    });
+
+    it("should render the link with the tower-drop__how-to-play class", () => {
+      renderPage();
+      expect(screen.getByRole("link", { name: "How to play" })).toHaveClass(
+        "tower-drop__how-to-play"
+      );
+    });
+
+    it("should render the link inside the menu, right below the play button", () => {
+      renderPage();
+      const menu = document.querySelector<HTMLDivElement>(".tower-drop__menu");
+      const playButton = screen.getByRole("button", { name: "Start game" });
+      const link = screen.getByRole("link", { name: "How to play" });
+      expect(menu).toContainElement(link);
+      expect(playButton.nextElementSibling).toBe(link);
+    });
+
+    it("should not start the game when the link is clicked", async () => {
+      renderPage();
+      const rendererInstance = (THREE.WebGLRenderer as jest.Mock).mock
+        .results[0]!.value;
+      rendererInstance.setAnimationLoop.mockClear();
+      const menu = document.querySelector<HTMLDivElement>(".tower-drop__menu")!;
+      const score =
+        document.querySelector<HTMLParagraphElement>(".tower-drop__score")!;
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole("link", { name: "How to play" }));
+
+      expect(menu.style.display).not.toBe("none");
+      expect(score.style.display).not.toBe("block");
+      expect(score).toHaveTextContent("0");
+      expect(document.body).not.toHaveClass("is-playing");
+      expect(rendererInstance.setAnimationLoop).not.toHaveBeenCalledWith(
+        expect.any(Function)
+      );
     });
   });
 

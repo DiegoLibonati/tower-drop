@@ -20,14 +20,17 @@ const TowerDropPage = (): Page => {
             <div class="tower-drop__menu-wrapper">
                 <h1 class="tower-drop__title">Tower Drop</h1>
                 <h2 class="tower-drop__last-score">Last Score: 0</h2>
+                <div class="tower-drop__menu-actions">
+                    <a href="#how-to-play" class="tower-drop__how-to-play">How to play <span aria-hidden="true">↓</span></a>
+                </div>
             </div>
         </div>
     </div>
   `;
 
   const canvas = main.querySelector<HTMLCanvasElement>(".tower-drop__webgl");
-  const towerDropMenuWrapper = main.querySelector<HTMLDivElement>(
-    ".tower-drop__menu-wrapper"
+  const towerDropMenuActions = main.querySelector<HTMLDivElement>(
+    ".tower-drop__menu-actions"
   );
 
   const playButton = Button({
@@ -37,7 +40,7 @@ const TowerDropPage = (): Page => {
     children: "¡Play!",
   });
 
-  towerDropMenuWrapper?.append(playButton);
+  towerDropMenuActions?.prepend(playButton);
 
   const game = new TowerDrop(canvas!, main);
 

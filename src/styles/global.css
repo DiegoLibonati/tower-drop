@@ -38,12 +38,16 @@ html {
 }
 
 body {
-  overflow: hidden;
+  overflow-x: hidden;
   width: 100%;
   min-height: 100vh;
   font-family: var(--font-family-primary);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+body.is-playing {
+  overflow: hidden;
 }
 
 img,

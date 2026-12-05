@@ -107,6 +107,106 @@
       to run. Please enable JavaScript in your browser to play.
     </noscript>
     <div id="app"></div>
+
+    <section id="how-to-play" class="tower-drop-info">
+      <h2 class="tower-drop-info__title">
+        Play Tower Drop free in your browser
+      </h2>
+      <p class="tower-drop-info__text">
+        Tower Drop is a 3D block-stacking game that puts your timing to the
+        test. Blocks slide across the top of a growing tower, and your job is to
+        stop each one at just the right moment to keep building. It's free to
+        play, with nothing to download and no account to create, and it runs in
+        desktop and mobile browsers. The 3D scene is built with Three.js, and
+        the pieces that break off fall with cannon.js physics.
+      </p>
+
+      <h2 class="tower-drop-info__title">How to play</h2>
+      <ol class="tower-drop-info__list tower-drop-info__list--ordered">
+        <li>
+          Press <strong>Play</strong>. A new block appears and starts sliding
+          back and forth across the top of the tower.
+        </li>
+        <li>
+          Click or tap anywhere on the screen to place the block where it is.
+        </li>
+        <li>
+          Only the part that lands on the block below stays on the tower.
+          Whatever hangs over the edge is sliced off and falls away.
+        </li>
+        <li>
+          The next block keeps the size of the piece that stayed and slides in
+          from the other side, so the direction switches every turn.
+        </li>
+        <li>
+          Every block you place adds one point to your score, and the camera
+          rises as the tower grows.
+        </li>
+        <li>
+          If a block misses the tower completely, the game is over. Your last
+          score appears in the menu, and you can press Play to start a new
+          tower.
+        </li>
+      </ol>
+
+      <h2 class="tower-drop-info__title">Tips</h2>
+      <ul class="tower-drop-info__list tower-drop-info__list--unordered">
+        <li>
+          Line each block up as closely as you can. An overhang is lost for
+          good, so every small miss leaves you a smaller block for the rest of
+          the game.
+        </li>
+        <li>
+          There is no time limit. The block keeps sliding until you click, so
+          let a bad pass go and wait for the next one.
+        </li>
+        <li>
+          The block doesn't speed up as the tower grows. Watch a pass or two to
+          find the rhythm, then click as it lines up with the tower.
+        </li>
+      </ul>
+
+      <h2 class="tower-drop-info__title">Frequently asked questions</h2>
+      <h3 class="tower-drop-info__question">Is Tower Drop free to play?</h3>
+      <p class="tower-drop-info__text">
+        Yes, it's completely free. There's no account to create and nothing to
+        buy.
+      </p>
+      <h3 class="tower-drop-info__question">Do I need to download anything?</h3>
+      <p class="tower-drop-info__text">
+        No. The game runs right in your web browser, so there's nothing to
+        install: just open the page and press Play.
+      </p>
+      <h3 class="tower-drop-info__question">Can I play it on my phone?</h3>
+      <p class="tower-drop-info__text">
+        Yes. It works in mobile browsers as well as on desktop, and on a phone
+        or tablet you tap anywhere on the screen to place a block. All you need
+        is a browser with WebGL support, which almost every modern device has.
+      </p>
+      <h3 class="tower-drop-info__question">How was Tower Drop made?</h3>
+      <p class="tower-drop-info__text">
+        It's written in TypeScript and bundled with Vite. Three.js renders the
+        3D scene, and cannon.js simulates gravity and collisions for the pieces
+        that break off. The full source code is available on GitHub.
+      </p>
+    </section>
+
+    <footer class="tower-drop-footer">
+      <p class="tower-drop-footer__credits">
+        <a
+          class="tower-drop-footer__link"
+          href="https://www.diegolibonati.com.ar/"
+          >Made by Diego Libonati</a
+        >
+        <span class="tower-drop-footer__separator" aria-hidden="true">·</span>
+        <a
+          class="tower-drop-footer__link"
+          href="https://github.com/DiegoLibonati/tower-drop"
+          >Source code on GitHub</a
+        >
+      </p>
+    </footer>
+
     <script type="module" src="./src/index.ts" defer></script>
   </body>
 </html>
