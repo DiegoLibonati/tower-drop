@@ -39,11 +39,28 @@ const setContainerSize = (
   });
 };
 
+// jsdom has no PointerEvent: build a MouseEvent and attach pointerType.
+const pointerDown = (
+  target: EventTarget,
+  { button = 0, pointerType = "touch" }: PointerEventInit = {}
+): void => {
+  const event = new MouseEvent("pointerdown", {
+    bubbles: true,
+    cancelable: true,
+    button,
+  });
+  Object.defineProperty(event, "pointerType", { value: pointerType });
+  target.dispatchEvent(event);
+};
+
 describe("TowerDrop", () => {
   let canvas: HTMLCanvasElement;
   let container: Page;
   let game: TowerDrop;
   let scrollToSpy: jest.SpyInstance;
+
+  const getStage = (): HTMLCanvasElement =>
+    container.querySelector<HTMLCanvasElement>(".tower-drop__webgl")!;
 
   beforeEach(() => {
     scrollToSpy = jest.spyOn(window, "scrollTo").mockImplementation(jest.fn());
@@ -56,6 +73,7 @@ describe("TowerDrop", () => {
   afterEach(() => {
     game.dispose();
     document.body.innerHTML = "";
+    document.documentElement.className = "";
     jest.clearAllMocks();
   });
 
@@ -122,13 +140,47 @@ describe("TowerDrop", () => {
       expect(rendererInstance.setSize).toHaveBeenCalledWith(1200, 400);
     });
 
-    it("should fall back to the window size when the container has no layout yet", () => {
+    it("should not size the renderer from the window when the container has no layout yet", () => {
       const rendererInstance = (THREE.WebGLRenderer as jest.Mock).mock
         .results[0]!.value;
-      expect(rendererInstance.setSize).toHaveBeenCalledWith(
+      expect(rendererInstance.setSize).not.toHaveBeenCalledWith(
         window.innerWidth,
         window.innerHeight
       );
+      expect(rendererInstance.setSize).toHaveBeenCalledWith(1, 1);
+    });
+  });
+
+  describe("event listeners", () => {
+    let windowAddSpy: jest.SpyInstance;
+    let containerAddSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      game.dispose();
+      windowAddSpy = jest.spyOn(window, "addEventListener");
+      containerAddSpy = jest.spyOn(container, "addEventListener");
+      game = new TowerDrop(canvas, container);
+    });
+
+    it("should listen for pointerdown on the container", () => {
+      expect(containerAddSpy).toHaveBeenCalledWith(
+        "pointerdown",
+        expect.any(Function)
+      );
+    });
+
+    it("should not listen for click or touchstart to place blocks", () => {
+      for (const spy of [windowAddSpy, containerAddSpy]) {
+        expect(spy).not.toHaveBeenCalledWith("click", expect.any(Function));
+        expect(spy).not.toHaveBeenCalledWith(
+          "touchstart",
+          expect.any(Function)
+        );
+      }
+    });
+
+    it("should listen for window resize as a fallback", () => {
+      expect(windowAddSpy).toHaveBeenCalledWith("resize", expect.any(Function));
     });
   });
 
@@ -142,13 +194,26 @@ describe("TowerDrop", () => {
       );
     });
 
-    it("should remove the click event listener from window", () => {
-      const removeEventListenerSpy = jest.spyOn(window, "removeEventListener");
+    it("should remove the pointerdown event listener from the container", () => {
+      const removeEventListenerSpy = jest.spyOn(
+        container,
+        "removeEventListener"
+      );
       game.dispose();
       expect(removeEventListenerSpy).toHaveBeenCalledWith(
-        "click",
+        "pointerdown",
         expect.any(Function)
       );
+    });
+
+    it("should stop placing blocks after dispose", async () => {
+      const score =
+        container.querySelector<HTMLParagraphElement>(".tower-drop__score")!;
+      const user = userEvent.setup();
+      await user.click(container.querySelector<HTMLButtonElement>("#playbtn")!);
+      game.dispose();
+      pointerDown(getStage());
+      expect(score.innerHTML).toBe("0");
     });
 
     it("should stop the animation loop", () => {
@@ -178,19 +243,25 @@ describe("TowerDrop", () => {
       expect(worldInstance.remove).toHaveBeenCalled();
     });
 
-    it("should remove the is-playing class from the body", async () => {
+    it("should remove the is-playing class from html and body", async () => {
       const playBtn = container.querySelector<HTMLButtonElement>("#playbtn")!;
       const user = userEvent.setup();
       await user.click(playBtn);
+      expect(document.documentElement).toHaveClass("is-playing");
       expect(document.body).toHaveClass("is-playing");
 
       game.dispose();
 
+      expect(document.documentElement).not.toHaveClass("is-playing");
       expect(document.body).not.toHaveClass("is-playing");
     });
   });
 
   describe("onWindowResize", () => {
+    beforeEach(() => {
+      setContainerSize(container, 1024, 768);
+    });
+
     it("should update the renderer size on window resize", () => {
       const rendererInstance = (THREE.WebGLRenderer as jest.Mock).mock
         .results[0]!.value;
@@ -234,6 +305,19 @@ describe("TowerDrop", () => {
       expect(cameraInstance.right).toBe(7.5);
       expect(cameraInstance.top).toBe(1.875);
       expect(cameraInstance.bottom).toBe(-1.875);
+    });
+
+    it("should ignore a resize while the container has no layout", () => {
+      const rendererInstance = (THREE.WebGLRenderer as jest.Mock).mock
+        .results[0]!.value;
+      const cameraInstance = (THREE.OrthographicCamera as unknown as jest.Mock)
+        .mock.results[0]!.value;
+      rendererInstance.setSize.mockClear();
+      cameraInstance.updateProjectionMatrix.mockClear();
+      setContainerSize(container, 0, 0);
+      window.dispatchEvent(new UIEvent("resize"));
+      expect(rendererInstance.setSize).not.toHaveBeenCalled();
+      expect(cameraInstance.updateProjectionMatrix).not.toHaveBeenCalled();
     });
   });
 
@@ -334,9 +418,19 @@ describe("TowerDrop", () => {
       expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
     });
 
-    it("should add the is-playing class to the body", async () => {
+    it("should add the is-playing class to html and body", async () => {
       const user = userEvent.setup();
       await user.click(playBtn);
+      expect(document.documentElement).toHaveClass("is-playing");
+      expect(document.body).toHaveClass("is-playing");
+    });
+
+    it("should start the game when the play button is tapped", async () => {
+      const menu =
+        container.querySelector<HTMLDivElement>(".tower-drop__menu")!;
+      const user = userEvent.setup();
+      await user.pointer({ keys: "[TouchA]", target: playBtn });
+      expect(menu.style.display).toBe("none");
       expect(document.body).toHaveClass("is-playing");
     });
 
@@ -351,17 +445,18 @@ describe("TowerDrop", () => {
     });
   });
 
-  describe("onWindowClick", () => {
+  describe("onPointerDown", () => {
     describe("before game starts", () => {
       it("should not modify the score when game has not started", () => {
         const score =
           container.querySelector<HTMLParagraphElement>(".tower-drop__score")!;
-        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        pointerDown(getStage());
         expect(score.innerHTML).toBe("0");
       });
 
-      it("should not add the is-playing class to the body", () => {
-        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      it("should not add the is-playing class to html or body", () => {
+        pointerDown(getStage());
+        expect(document.documentElement).not.toHaveClass("is-playing");
         expect(document.body).not.toHaveClass("is-playing");
       });
     });
@@ -384,9 +479,49 @@ describe("TowerDrop", () => {
         await user.click(playBtn);
       });
 
-      it("should increment the score on a valid window click", () => {
-        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      it("should increment the score on a touch pointerdown", () => {
+        pointerDown(getStage(), { pointerType: "touch" });
         expect(score.innerHTML).toBe("1");
+      });
+
+      it("should increment the score on a primary mouse button pointerdown", () => {
+        pointerDown(getStage(), { pointerType: "mouse", button: 0 });
+        expect(score.innerHTML).toBe("1");
+      });
+
+      it("should ignore pointerdown from secondary mouse buttons", () => {
+        pointerDown(getStage(), { pointerType: "mouse", button: 1 });
+        pointerDown(getStage(), { pointerType: "mouse", button: 2 });
+        expect(score.innerHTML).toBe("0");
+      });
+
+      it("should ignore a right click made with user-event", async () => {
+        const user = userEvent.setup();
+        await user.pointer({ keys: "[MouseRight]", target: getStage() });
+        expect(score.innerHTML).toBe("0");
+      });
+
+      it("should count a full tap (pointerdown + click) as a single move", async () => {
+        const user = userEvent.setup();
+        await user.pointer({ keys: "[TouchA]", target: getStage() });
+        expect(score.innerHTML).toBe("1");
+      });
+
+      it("should count a full mouse click as a single move", async () => {
+        const user = userEvent.setup();
+        await user.click(getStage());
+        expect(score.innerHTML).toBe("1");
+      });
+
+      it("should not place a block on click events alone", () => {
+        getStage().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        expect(score.innerHTML).toBe("0");
+      });
+
+      it("should ignore pointerdown events outside the page container", () => {
+        pointerDown(document.body);
+        expect(score.innerHTML).toBe("0");
       });
 
       it("should not react when the click target is the play button", async () => {
@@ -395,11 +530,17 @@ describe("TowerDrop", () => {
         expect(score.innerHTML).toBe("0");
       });
 
+      it("should not react when the play button is tapped", async () => {
+        const user = userEvent.setup();
+        await user.pointer({ keys: "[TouchA]", target: playBtn });
+        expect(score.innerHTML).toBe("0");
+      });
+
       it("should show the menu on game over", () => {
         const topBlockMesh = (THREE.Mesh as unknown as jest.Mock).mock
           .results[3]!.value;
         topBlockMesh.position.x = 10;
-        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        pointerDown(getStage());
         expect(menu.style.display).toBe("flex");
       });
 
@@ -408,7 +549,7 @@ describe("TowerDrop", () => {
           .results[3]!.value;
         topBlockMesh.position.x = 10;
         score.innerHTML = "5";
-        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        pointerDown(getStage());
         expect(score.innerHTML).toBe("0");
       });
 
@@ -417,21 +558,24 @@ describe("TowerDrop", () => {
           .results[3]!.value;
         topBlockMesh.position.x = 10;
         score.innerHTML = "7";
-        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        pointerDown(getStage());
         expect(lastScore.innerHTML).toBe("Last Score: 7");
       });
 
-      it("should remove the is-playing class from the body on game over", () => {
+      it("should remove the is-playing class from html and body on game over", () => {
         const topBlockMesh = (THREE.Mesh as unknown as jest.Mock).mock
           .results[3]!.value;
         topBlockMesh.position.x = 10;
+        expect(document.documentElement).toHaveClass("is-playing");
         expect(document.body).toHaveClass("is-playing");
-        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        pointerDown(getStage());
+        expect(document.documentElement).not.toHaveClass("is-playing");
         expect(document.body).not.toHaveClass("is-playing");
       });
 
       it("should keep the is-playing class after a successful placement", () => {
-        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        pointerDown(getStage());
+        expect(document.documentElement).toHaveClass("is-playing");
         expect(document.body).toHaveClass("is-playing");
       });
 
@@ -483,6 +627,15 @@ describe("TowerDrop", () => {
           await user.click(container);
           expect(score.innerHTML).toBe("1");
         });
+
+        it("should ignore pointerdown inside an ignored area within the container", () => {
+          const nested = document.createElement("div");
+          nested.className = "tower-drop-info";
+          nested.innerHTML = `<p>Nested text</p>`;
+          container.append(nested);
+          pointerDown(nested.querySelector("p")!);
+          expect(score.innerHTML).toBe("0");
+        });
       });
 
       it("should stop the animation on game over", () => {
@@ -492,7 +645,7 @@ describe("TowerDrop", () => {
           .results[3]!.value;
         topBlockMesh.position.x = 10;
         rendererInstance.setAnimationLoop.mockClear();
-        window.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        pointerDown(getStage());
         expect(rendererInstance.setAnimationLoop).toHaveBeenCalledWith(null);
       });
     });

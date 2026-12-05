@@ -18,6 +18,7 @@ describe("TowerDropPage", () => {
   afterEach(() => {
     page?.cleanup?.();
     document.body.innerHTML = "";
+    window.history.replaceState(null, "", window.location.pathname);
     jest.restoreAllMocks();
   });
 
@@ -132,6 +133,53 @@ describe("TowerDropPage", () => {
       expect(rendererInstance.setAnimationLoop).not.toHaveBeenCalledWith(
         expect.any(Function)
       );
+    });
+
+    it("should follow the link to #how-to-play when it is tapped", async () => {
+      renderPage();
+      const user = userEvent.setup();
+
+      await user.pointer({
+        keys: "[TouchA]",
+        target: screen.getByRole("link", { name: "How to play" }),
+      });
+
+      expect(window.location.hash).toBe("#how-to-play");
+      expect(document.body).not.toHaveClass("is-playing");
+    });
+  });
+
+  describe("touch input", () => {
+    it("should start the game when the play button is tapped", async () => {
+      renderPage();
+      const menu = document.querySelector<HTMLDivElement>(".tower-drop__menu")!;
+      const user = userEvent.setup();
+
+      await user.pointer({
+        keys: "[TouchA]",
+        target: screen.getByRole("button", { name: "Start game" }),
+      });
+
+      expect(menu.style.display).toBe("none");
+      expect(document.documentElement).toHaveClass("is-playing");
+      expect(document.body).toHaveClass("is-playing");
+    });
+
+    it("should place one block per tap on the canvas", async () => {
+      renderPage();
+      const canvas =
+        document.querySelector<HTMLCanvasElement>(".tower-drop__webgl")!;
+      const score =
+        document.querySelector<HTMLParagraphElement>(".tower-drop__score")!;
+      const user = userEvent.setup();
+
+      await user.pointer({
+        keys: "[TouchA]",
+        target: screen.getByRole("button", { name: "Start game" }),
+      });
+      await user.pointer({ keys: "[TouchA]", target: canvas });
+
+      expect(score).toHaveTextContent("1");
     });
   });
 

@@ -46,8 +46,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+html.is-playing,
 body.is-playing {
   overflow: hidden;
+  overscroll-behavior: none;
 }
 
 img,

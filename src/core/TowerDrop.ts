@@ -32,7 +32,7 @@ export class TowerDrop {
   };
 
   private boundOnResize: () => void;
-  private boundOnWindowClick: (event: Event) => void;
+  private boundOnPointerDown: (event: PointerEvent) => void;
   private boundOnGameStart: () => void;
 
   private resizeObserver: ResizeObserver | null = null;
@@ -40,7 +40,8 @@ export class TowerDrop {
   private isAnimating = false;
 
   private readonly playingClassName = "is-playing";
-  private readonly ignoredClickAreasSelector =
+  private readonly playButtonSelector = "#playbtn";
+  private readonly ignoredPointerAreasSelector =
     ".tower-drop-info, .tower-drop-footer";
 
   private btnPlay: HTMLButtonElement | null = null;
@@ -49,7 +50,10 @@ export class TowerDrop {
     public canvas: HTMLCanvasElement,
     private container: Page
   ) {
-    this.sizes = this.getContainerSizes();
+    // Before the page is mounted the container has no layout yet. Start from a
+    // placeholder size: the ResizeObserver reports the real one as soon as the
+    // container is laid out, before the first paint.
+    this.sizes = this.getContainerSizes() ?? { width: 1, height: 1 };
 
     this.scene = new THREE.Scene();
 
@@ -74,7 +78,7 @@ export class TowerDrop {
     });
 
     this.boundOnResize = this.onResize.bind(this);
-    this.boundOnWindowClick = this.onWindowClick.bind(this);
+    this.boundOnPointerDown = this.onPointerDown.bind(this);
     this.boundOnGameStart = this.onGameStart.bind(this);
 
     this.addCamera();
@@ -109,28 +113,37 @@ export class TowerDrop {
       ".tower-drop__button"
     );
 
-    window.addEventListener("resize", this.boundOnResize);
-    window.addEventListener("click", this.boundOnWindowClick);
+    // iOS Safari does not dispatch a click to window when the canvas is tapped,
+    // so blocks are placed on pointerdown over the page container. It fires
+    // once per tap, touch or mouse alike, so no click/touchstart is needed.
+    this.container.addEventListener("pointerdown", this.boundOnPointerDown);
 
     this.btnPlay?.addEventListener("click", this.boundOnGameStart);
 
-    // The container can change size without a window resize (e.g. when the
-    // page scrollbar appears or disappears), so observe it directly.
+    // The container is sized in CSS (100lvh), so it is the source of truth for
+    // the renderer and camera. Observe it directly, with the window resize
+    // event as a fallback.
+    window.addEventListener("resize", this.boundOnResize);
+
     if (typeof ResizeObserver !== "undefined") {
       this.resizeObserver = new ResizeObserver(this.boundOnResize);
       this.resizeObserver.observe(this.container);
     }
   }
 
-  private getContainerSizes(): Sizes {
+  private getContainerSizes(): Sizes | null {
     const { clientWidth, clientHeight } = this.container;
 
-    // Before the page is mounted the container has no layout yet, so fall
-    // back to the viewport size until the first resize.
-    return {
-      width: clientWidth > 0 ? clientWidth : window.innerWidth,
-      height: clientHeight > 0 ? clientHeight : window.innerHeight,
-    };
+    // No layout yet (not mounted or hidden): there is no size to use.
+    if (clientWidth === 0 || clientHeight === 0) return null;
+
+    return { width: clientWidth, height: clientHeight };
+  }
+
+  private setPlayingClass(isPlaying: boolean): void {
+    // Applied to both <html> and <body> so neither can scroll during a game.
+    document.documentElement.classList.toggle(this.playingClassName, isPlaying);
+    document.body.classList.toggle(this.playingClassName, isPlaying);
   }
 
   private addBlock({ coords, sizes, direction }: AddBlockArgs): void {
@@ -240,7 +253,11 @@ export class TowerDrop {
   }
 
   private onResize(): void {
-    this.sizes = this.getContainerSizes();
+    const sizes = this.getContainerSizes();
+
+    if (!sizes) return;
+
+    this.sizes = sizes;
 
     const aspect = this.sizes.width / this.sizes.height;
     const cameraWidth = 15;
@@ -258,7 +275,10 @@ export class TowerDrop {
     this.renderer.render(this.scene, this.camera);
   }
 
-  private onWindowClick(e: Event): void {
+  private onPointerDown(e: PointerEvent): void {
+    // Only the primary mouse button places a block (ignore right/middle click).
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+
     const score =
       this.container.querySelector<HTMLHeadingElement>(".tower-drop__score");
     const menu =
@@ -270,9 +290,9 @@ export class TowerDrop {
 
     const target = e.target instanceof Element ? e.target : null;
 
-    if (!gameStarted || target?.id === "playbtn") return;
+    if (!gameStarted || target?.closest(this.playButtonSelector)) return;
 
-    if (target?.closest(this.ignoredClickAreasSelector)) return;
+    if (target?.closest(this.ignoredPointerAreasSelector)) return;
 
     const topBlock = blocks[blocks.length - 1];
     const bottomBlock = blocks[blocks.length - 2];
@@ -303,7 +323,7 @@ export class TowerDrop {
         menu.style.display = "flex";
       }
 
-      document.body.classList.remove(this.playingClassName);
+      this.setPlayingClass(false);
 
       this.gameState.gameStarted = false;
 
@@ -385,7 +405,7 @@ export class TowerDrop {
     if (gameStarted) return;
 
     window.scrollTo(0, 0);
-    document.body.classList.add(this.playingClassName);
+    this.setPlayingClass(true);
 
     this.initialConfigGame();
 
@@ -506,7 +526,7 @@ export class TowerDrop {
     this.stopAnimation();
 
     window.removeEventListener("resize", this.boundOnResize);
-    window.removeEventListener("click", this.boundOnWindowClick);
+    this.container.removeEventListener("pointerdown", this.boundOnPointerDown);
 
     if (this.btnPlay) {
       this.btnPlay.removeEventListener("click", this.boundOnGameStart);
@@ -515,7 +535,7 @@ export class TowerDrop {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
 
-    document.body.classList.remove(this.playingClassName);
+    this.setPlayingClass(false);
 
     const { blocks, fallBlocks } = this.gameState;
     const allBlocks = blocks.concat(fallBlocks);
